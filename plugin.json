@@ -1,0 +1,27 @@
+{
+  "name": "DownBad",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "DnBd",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "DownBad",
+  "knobs": [
+    { "parameter": 1, "label": "Time" },
+    { "parameter": 2, "label": "Modify" },
+    { "parameter": 5, "label": "Mix" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 6, "label": "Clock" },
+    { "parameter": 18, "label": "Glue" },
+    { "parameter": 3, "label": "Mode" }
+  ],
+  "file32": "VST/downbad-arm32.so",
+  "file64": "VST/downbad-arm64.so",
+  "description": "Wet channel (Soup spectral reverb, Relay equal-repeat delay, Flip staggered harmonies) and always-listening micro-looper (Burst, Radio, Mask) on one stepped sample-rate clock, glued together by a saturator, in the style of the BAD MOOD pedal. Every control sits on the pedal's own MIDI CC values. BENT page: six circuit bends.",
+  "author": "GreasyCratez",
+  "license": "MIT"
+}
