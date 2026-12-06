@@ -138,6 +138,13 @@ It was not tested on a 64-bit MPC or on an MPC Sample.
 Put this folder in `plugins/DownBad` of the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk).
 Then run `python tools/build_all.py` (Python with Pillow).
 
+## Contact
+
+Found a bug? Open an issue here with the plugin version, your MPC model and MPC OS version.
+Anything else: [support@greasy.wtf](mailto:support@greasy.wtf). Announcements:
+[X @GreasyCratez](https://x.com/GreasyCratez) and [Instagram @greasy.wtf](https://instagram.com/greasy.wtf).
+All GreasyCratez plugins: [greasy.wtf/?Cratez](https://greasy.wtf/?Cratez).
+
 ## Licence
 
 MIT ([LICENSE](LICENSE)). All DSP is original. Skin fonts: Barlow Semi Condensed and Sedgwick Ave (SIL Open Font
