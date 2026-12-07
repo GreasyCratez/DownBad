@@ -42,7 +42,7 @@ public:
         using namespace mpc;
         auto knob = [&](const char* id, const char* name, float def) { addParam(floatParam(id, name, 0.0f, 127.0f, def, "", 0)); };
         auto tri = [&](const char* id, const char* name, std::vector<std::string> c, int def) { addParam(choiceParam(id, name, std::move(c), def)); };
-        knob("volume", "Volume", 64);
+        knob("volume", "Volume", 46);   // level-matched, 2026-12-06: dry + wet are both unity at noon MIX, so the default sits ~4 dB under pedal unity
         // pedal face
         knob("time", "Time", 64);
         knob("modw", "Modify Wet", 40);
@@ -479,10 +479,10 @@ private:
         };
         prog("Init", {});
         prog("Cloud Soup", { { kTime, 96 }, { kModW, 30 }, { kMix, 70 }, { kEq, 48 } });
-        prog("Synth Broth", { { kTime, 80 }, { kModW, 118 }, { kMix, 72 }, { kDipSpread, 1 } });
-        prog("Grumpy Pad", { { kTime, 110 }, { kModW, 90 }, { kMix, 84 }, { kGlue, 50 }, { kClock, 60 } });
+        prog("Synth Broth", { { kTime, 80 }, { kModW, 118 }, { kMix, 72 }, { kDipSpread, 1 }, { kVolume, 36 } });
+        prog("Grumpy Pad", { { kTime, 110 }, { kModW, 90 }, { kMix, 84 }, { kGlue, 50 }, { kClock, 60 }, { kVolume, 30 } });
         prog("Three Knocks", { { kWetMode, 1 }, { kTime, 50 }, { kModW, 20 }, { kMix, 60 } });
-        prog("Relay Pile-Up", { { kWetMode, 1 }, { kTime, 64 }, { kModW, 127 }, { kMix, 64 }, { kDipSpread, 1 }, { kGlue, 45 } });
+        prog("Relay Pile-Up", { { kWetMode, 1 }, { kTime, 64 }, { kModW, 127 }, { kMix, 64 }, { kDipSpread, 1 }, { kGlue, 45 }, { kVolume, 36 } });
         prog("Lo-Fi Slapback", { { kWetMode, 1 }, { kTime, 14 }, { kModW, 0 }, { kMix, 58 }, { kClock, 40 }, { kGlue, 60 } });
         prog("Power Fifths", { { kWetMode, 2 }, { kTime, 0 }, { kModW, 12 }, { kMix, 60 } });
         prog("Staggered Choir", { { kWetMode, 2 }, { kTime, 60 }, { kModW, 110 }, { kMix, 70 }, { kDipSpread, 1 } });
@@ -491,8 +491,8 @@ private:
         prog("Late Night Radio", { { kWetOn, 0 }, { kLoopMode, 1 }, { kModL, 32 }, { kLength, 40 }, { kMix, 80 }, { kEq, 40 } });
         prog("Dial Surfer", { { kLoopMode, 1 }, { kModL, 80 }, { kLength, 90 }, { kMix, 78 }, { kDipModL, 1 }, { kDipBounce, 1 }, { kRampSpeed, 30 } });
         prog("Masked Up", { { kWetOn, 0 }, { kLoopMode, 2 }, { kModL, 70 }, { kLength, 30 }, { kMix, 80 } });
-        prog("Stereo Crusher", { { kWetOn, 0 }, { kMix, 0 }, { kDipDryGlue, 1 }, { kGlue, 96 } });
-        prog("Bent: Bad Wiring", { { kTime, 90 }, { kModW, 60 }, { kMix, 70 }, { kBend, 1 }, { kBHop, 70 }, { kBWarble, 40 } });
+        prog("Stereo Crusher", { { kWetOn, 0 }, { kMix, 0 }, { kDipDryGlue, 1 }, { kGlue, 96 }, { kVolume, 42 } });
+        prog("Bent: Bad Wiring", { { kTime, 90 }, { kModW, 60 }, { kMix, 70 }, { kBend, 1 }, { kBHop, 70 }, { kBWarble, 40 }, { kVolume, 36 } });
         prog("Bent: Feedback Fever", { { kWetMode, 1 }, { kTime, 40 }, { kModW, 60 }, { kMix, 64 }, { kGlue, 70 }, { kBend, 1 }, { kBHowl, 70 }, { kBFry, 40 } });
         prog("Bent: Skipping Disc", { { kWetMode, 2 }, { kModW, 30 }, { kMix, 64 }, { kBend, 1 }, { kBHiccup, 90 }, { kBBleed, 50 }, { kBHopMode, 1 }, { kBHop, 30 } });
     }

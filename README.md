@@ -152,4 +152,6 @@ License, [tools/fonts/](tools/fonts/)). Built with the Akai MPC Plugin SDK.
 
 ## Changes
 
+* **0.1.2** (2026-12-06): Soup fix. The resynthesis half of Soup played 12 fixed pitches, so from about MODIFY 15 up every key sounded the same chord. Each band's oscillator now follows the pitch it hears, so Soup plays the notes you play. Level unchanged (within 0.3 dB); Soup costs about 0.5 % more CPU.
+* **0.1.1** (2026-12-06): level-matched against bypass (mix law: dry and wet both unity at noon MIX, so default Volume is now 46 instead of 64; with DRY GLUE the Volume knob now also trims the glued output, so Stereo Crusher can be levelled; Volume 64 is unchanged there). Programs Synth Broth, Grumpy Pad, Relay Pile-Up, Bent: Bad Wiring and Stereo Crusher carry their own Volume. Bent: Feedback Fever is a howl program and exempt. Not installed.
 * **0.1.0** First release.

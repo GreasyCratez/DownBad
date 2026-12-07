@@ -248,6 +248,40 @@ static void benchmark()
     }
 }
 
+// Soup's resynthesis must play the notes it hears. Before 0.1.2 its oscillators sat on 12 fixed band centres, so a
+// 196 Hz note came out at 214 Hz, 262 Hz at 304 Hz: every key gave the same chord. Measure the strongest output
+// frequency of a fully synthetic Soup (MODIFY 110: mostly synthetic) for notes between bands.
+static float strongestHz(const std::vector<float>& x, int from, int len)
+{
+    float best = 0.0f, bh = 0.0f;
+    for (float hz = 80.0f; hz < 1200.0f; hz *= 1.003f)
+    {
+        double re = 0, im = 0;
+        for (int i = 0; i < len; i += 2)
+        {
+            const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * i / len), ph = 2.0 * kPi * hz * i / FS;
+            re += w * x[(size_t)(from + i)] * std::cos(ph); im += w * x[(size_t)(from + i)] * std::sin(ph);
+        }
+        const float pw = (float)(re * re + im * im);
+        if (pw > best) { best = pw; bh = hz; }
+    }
+    return bh;
+}
+
+static void testSoupFollowsPitch()
+{
+    const float notes[] = { 196.0f, 261.63f, 329.63f };
+    for (float hz : notes)
+    {
+        Settings s = wetOnly(kSoup); s.modW = 110; s.time = 64;
+        Run r(s);
+        r.feed((int)(FS * 0.6f), [&](int t) { const float tt = (float)t / FS; return 0.4f * std::sin(2.0f * kPi * hz * tt) * std::exp(-2.0f * tt); }, s);
+        const float out = strongestHz(r.L, (int)(FS * 0.25f), 8192);
+        const float k = std::round(out / hz);   // the note or one of its harmonics, within 3 %
+        CHECK(k >= 1.0f && std::fabs(out / (k * hz) - 1.0f) < 0.03f, "soup synth follows pitch: in %.1f Hz, out %.1f Hz", (double)hz, (double)out);
+    }
+}
+
 int main()
 {
     testTables();
@@ -256,6 +290,7 @@ int main()
     testRelayRepeats();
     testFlipOctave();
     testSoupDecay();
+    testSoupFollowsPitch();
     testLooper();
     testBendDownIdentical();
     testCross();

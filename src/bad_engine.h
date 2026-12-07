@@ -19,7 +19,8 @@
 //                          ├─ ROUTING: the wet channel hears the input, input + loop, or the loop
 //                          │
 //                          └─ WET CHANNEL
-//                                SOUP   a reverb that is analysed into 12 bands and resynthesised (MODIFY: synthetic)
+//                                SOUP   a reverb that is analysed into 12 bands and resynthesised by oscillators that
+//                                       follow the pitch heard in each band (MODIFY: synthetic)
 //                                RELAY  a fixed number of equal-volume repeats (no decay); max = infinite, piles up
 //                                FLIP   a harmoniser: up to four notes of a 48-chord table, entering one after another
 //
@@ -257,7 +258,7 @@ public:
         lpL1_ = lpL2_ = lpR1_ = lpR2_ = 0.0f;
         dcXL_ = dcXR_ = dcYL_ = dcYR_ = 0.0f;
         lw_ = 0; state_ = kListening; loopLen_ = kLoopMax; loopStart_ = 0; pos_ = 0.0;
-        loopGain_ = 0.0f; wetInGain_ = 0.0f; wetOutGain_ = 1.0f; dryGain_ = 1.0f; effGain_ = 0.0f;
+        loopGain_ = 0.0f; wetInGain_ = 0.0f; wetOutGain_ = 1.0f; dryGain_ = 1.0f; effGain_ = 0.0f; postGain_ = 1.0f;
         prevWetOn_ = prevLoopOn_ = false; wetSilent_ = true;
         envIn_ = envWet_ = envLoop_ = 0.0f;
         fcSmooth_ = fcTarget_;
@@ -304,7 +305,12 @@ public:
         const float m = std::clamp(s_.mix / 127.0f, 0.0f, 1.0f);
         const bool anyOn = s_.wetOn || s_.loopOn;
         const float dryT = s_.dryKill ? 0.0f : (anyOn ? std::min(1.0f, 2.0f * (1.0f - m)) : 1.0f);
-        const float effT = std::min(1.0f, 2.0f * m) * volumeGain(s_.volume);
+        // level-matched, 2026-12-06: with DRY GLUE the volume used to act only on the effect, so at MIX 0 (a stereo
+        // saturator) the knob did nothing and the crushed output could not be trimmed. Now VOLUME follows the
+        // GLUE stage there (volume 64 = unity, as before).
+        const float volG = volumeGain(s_.volume);
+        const float effT = std::min(1.0f, 2.0f * m) * (s_.dryGlue ? 1.0f : volG);
+        const float postT = s_.dryGlue ? volG : 1.0f;
         const float sm = 1.0f - std::exp(-1.0f / (0.010f * fs_));   // 10 ms gain smoothing (host rate)
         const float smClock = 1.0f - std::exp(-1.0f / (0.030f * fs_));
         for (int i = 0; i < n; ++i)
@@ -350,6 +356,7 @@ public:
             lpR1_ += recon_ * (eR - lpR1_); lpR2_ += recon_ * (lpR1_ - lpR2_); eR = lpR2_;
             dryGain_ += sm * (dryT - dryGain_);
             effGain_ += sm * (effT - effGain_);
+            postGain_ += sm * (postT - postGain_);
             float oL, oR;
             if (s_.dryGlue)
             {   // DRY GLUE: the whole output goes through GLUE (MIX at 0 = a stereo saturator)
@@ -357,6 +364,7 @@ public:
                 oR = dR * dryGain_ + eR * effGain_;
                 glue(oL, oR);
                 if (s_.bend) bentOut(oL, oR);
+                oL *= postGain_; oR *= postGain_;
             }
             else
             {
@@ -537,19 +545,20 @@ private:
         envAtk_ = 1.0f - std::exp(-1.0f / (0.002f * fc_));
         envRel_ = 1.0f - std::exp(-1.0f / (0.080f * fc_));
         crossSm_ = 1.0f - std::exp(-1.0f / (0.004f * fc_));
-        // Soup bands: band-pass analysis filters (RBJ, constant 0 dB peak, Q 4) and their resynthesis oscillators
+        // Soup bands: band-pass analysis filters (RBJ, constant 0 dB peak, Q 3: neighbours overlap at about -4 dB, so
+        // every partial between 150 Hz and 7.5 kHz lands in at least one band). The resynthesis oscillators do not sit
+        // on these centres: each follows the pitch its band hears (soupTick), so the synth plays the notes played.
         for (int b = 0; b < kBands; ++b)
         {
-            const float hz = 150.0f * std::pow(50.0f, (float)b / (float)(kBands - 1));
+            const float hz = bandCentre(b);
             const bool live = hz < 0.42f * fc_;
             bandLive_[b] = live;
             if (!live) continue;
             const float w = 2.0f * kPi * hz / fc_;
-            const float alpha = std::sin(w) / (2.0f * 4.0f);
+            const float alpha = std::sin(w) / (2.0f * 3.0f);
             const float a0 = 1.0f + alpha;
             bp_[b].b0 = alpha / a0; bp_[b].a1 = -2.0f * std::cos(w) / a0; bp_[b].a2 = (1.0f - alpha) / a0;
-            const float wo = w * bandDetune_[b];
-            oscC_[b] = std::cos(wo); oscS_[b] = std::sin(wo);
+            setOsc(b);
         }
         flipWindow_ = std::max(64.0f, 0.045f * fc_);
         fdnLp_ = 1.0f - std::exp(-2.0f * kPi * std::min(6500.0f, 0.45f * fc_) / fc_);
@@ -1010,7 +1019,13 @@ private:
         for (auto& v : fdnLpz_) v = 0.0f;
         for (auto& a : apL_) a.clear();
         for (auto& a : apR_) a.clear();
-        for (int b = 0; b < kBands; ++b) { bp_[b].z1 = bp_[b].z2 = 0.0f; bandEnv_[b] = 0.0f; bandHeld_[b] = 0.0f; oscX_[b] = 1.0f; oscY_[b] = 0.0f; }
+        for (int b = 0; b < kBands; ++b)
+        {
+            bp_[b].z1 = bp_[b].z2 = 0.0f; bpT_[b].z1 = bpT_[b].z2 = 0.0f; bandEnv_[b] = 0.0f; bandHeld_[b] = 0.0f; oscX_[b] = 1.0f; oscY_[b] = 0.0f;
+            bandHz_[b] = oscHz_[b] = bandCentre(b); zcPrev_[b] = 0.0f; zcT_[b] = 0.0f;
+            if (fc_ > 0.0f) setOsc(b);
+        }
+        oscTick_ = 0; soupEnvMax_ = 0.0f;
         frameCtr_ = 0; renorm_ = 0;
         silentCount_ = 1 << 20; wetSilent_ = true;
         rlyCur_ = rlyOld_ = -1.0f; rlyXf_ = 1.0f;
@@ -1030,6 +1045,9 @@ private:
     // --- SOUP: a 4-line feedback delay network (TIME = decay), analysed into 12 bands and resynthesised with sine
     // oscillators; MODIFY fades from the natural reverb to the synthetic one, and near the top the spectrum is
     // sampled in steps ("more synthetic clockwise"). Freeze holds the spectrum: a pad.
+    // Each band measures the pitch it hears (sub-sample zero crossings of its band-pass output, smoothed) and its
+    // oscillator plays that pitch, so the resynthesis follows the keys. Before 0.1.2 the oscillators sat on the fixed
+    // band centres and every note came out as the same 12-tone chord.
     void soupTick(float xL, float xR, bool frozen, float& oL, float& oR)
     {
         float dL = frozen ? 0.0f : xL, dR = frozen ? 0.0f : xR;
@@ -1062,7 +1080,12 @@ private:
         if (frameNow) frameCtr_ = soupFrame_;
         const bool renorm = ++renorm_ >= 512;
         if (renorm) renorm_ = 0;
+        const bool oscNow = ++oscTick_ >= 32;            // oscillator coefficients follow the tracked pitch every 32 samples
+        if (oscNow) oscTick_ = 0;
+        const bool retune = !frozen && (hold ? frameNow : oscNow);   // stepped spectra: pitch steps with the frames
         float sL = 0.0f, sR = 0.0f;
+        const float envMax = soupEnvMax_;                  // loudest band last sample: quiet bands keep their pitch
+        soupEnvMax_ = 0.0f;
         for (int b = 0; b < kBands; ++b)
         {
             if (!bandLive_[b]) continue;
@@ -1073,6 +1096,27 @@ private:
             const float a = std::fabs(y);
             if (!frozen) bandEnv_[b] += (a > bandEnv_[b] ? bandAtk_ : bandRel_) * (a - bandEnv_[b]);
             if (!hold || frameNow) bandHeld_[b] = bandEnv_[b];
+            soupEnvMax_ = std::max(soupEnvMax_, bandEnv_[b]);
+            // pitch tracker: period between rising zero crossings (linear sub-sample position) of the band signal
+            // through the same band-pass once more, so a neighbouring partial (an octave, a fifth) cannot pull it
+            Biquad& t = bpT_[b];
+            const float yt = f.b0 * y + t.z1;
+            t.z1 = -f.a1 * yt + t.z2;
+            t.z2 = -f.b0 * y - f.a2 * yt;
+            zcT_[b] += 1.0f;
+            if (zcPrev_[b] < 0.0f && yt >= 0.0f)
+            {
+                const float back = yt / (yt - zcPrev_[b]);          // how far before this sample the crossing was, 0..1
+                const float period = zcT_[b] - back;
+                zcT_[b] = back;
+                const float hz = fc_ / std::max(period, 1.0f);
+                const float c = bandCentre(b);
+                if (!frozen && bandEnv_[b] > std::max(1e-4f, 0.2f * envMax) && hz > 0.55f * c && hz < 1.8f * c)
+                    bandHz_[b] += 0.3f * (hz - bandHz_[b]);
+            }
+            if (zcT_[b] > 1.0e6f) zcT_[b] = 1.0e6f;
+            zcPrev_[b] = yt;
+            if (retune) { oscHz_[b] = bandHz_[b]; setOsc(b); }
             const float x0 = oscX_[b];
             oscX_[b] = x0 * oscC_[b] - oscY_[b] * oscS_[b];
             oscY_[b] = x0 * oscS_[b] + oscY_[b] * oscC_[b];
@@ -1084,7 +1128,7 @@ private:
             const float v = bandHeld_[b] * oscY_[b];
             sL += v * bandGL_[b]; sR += v * bandGR_[b];
         }
-        sL *= 2.6f; sR *= 2.6f;
+        sL *= 2.3f; sR *= 2.3f;   // 2.6 before 0.1.2: the wider (Q 3) bands carry about 1 dB more
         oL = natL * (1.0f - 0.85f * soupSynth_) + sL * soupSynth_;
         oR = natR * (1.0f - 0.85f * soupSynth_) + sR * soupSynth_;
     }
@@ -1311,7 +1355,7 @@ private:
     float recon_ = 1.0f, lpL1_ = 0, lpL2_ = 0, lpR1_ = 0, lpR2_ = 0;
     float dcXL_ = 0, dcXR_ = 0, dcYL_ = 0, dcYR_ = 0;
     float smCore_ = 0.01f, envAtk_ = 0.1f, envRel_ = 0.001f, crossSm_ = 0.01f;
-    float dryGain_ = 1.0f, effGain_ = 0.0f, loopGain_ = 0.0f, wetInGain_ = 0.0f, wetOutGain_ = 1.0f;
+    float postGain_ = 1.0f, dryGain_ = 1.0f, effGain_ = 0.0f, loopGain_ = 0.0f, wetInGain_ = 0.0f, wetOutGain_ = 1.0f;
     bool prevWetOn_ = false, prevLoopOn_ = false, wetSilent_ = true;
     int silentCount_ = 1 << 20;
     float lastWetOutL_ = 0, lastWetOutR_ = 0;
@@ -1365,12 +1409,21 @@ private:
     int fw_ = 0, fdnLen_[4] = { 2000, 2600, 3400, 4300 };
     float fdnG_[4] = {}, fdnLpz_[4] = {}, fdnLp_ = 0.5f;
     Allpass<2048> apL_[3], apR_[3];
-    Biquad bp_[kBands];
+    Biquad bp_[kBands], bpT_[kBands];   // analysis band-passes; bpT_ holds only the tracker's second-stage state
     bool bandLive_[kBands] = {};
     float bandEnv_[kBands] = {}, bandHeld_[kBands] = {}, oscX_[kBands] = {}, oscY_[kBands] = {}, oscC_[kBands] = {}, oscS_[kBands] = {};
     float bandDetune_[kBands] = {}, bandGL_[kBands] = {}, bandGR_[kBands] = {};
     float bandAtk_ = 0.01f, bandRel_ = 0.001f, soupSynth_ = 0.0f;
-    int soupFrame_ = 0, frameCtr_ = 0, renorm_ = 0;
+    int soupFrame_ = 0, frameCtr_ = 0, renorm_ = 0, oscTick_ = 0;
+    float soupEnvMax_ = 0.0f;
+    float bandHz_[kBands] = {}, oscHz_[kBands] = {}, zcPrev_[kBands] = {}, zcT_[kBands] = {};   // pitch trackers
+    static float bandCentre(int b) { return 150.0f * std::pow(50.0f, (float)b / (float)(kBands - 1)); }
+    void setOsc(int b)
+    {   // two trig calls per band, only when retuning (every 32 samples at most), never per sample
+        if (!(oscHz_[b] > 20.0f)) oscHz_[b] = bandCentre(b);
+        const float wo = std::min(2.0f * kPi * oscHz_[b] * bandDetune_[b] / fc_, 0.9f * kPi);
+        oscC_[b] = std::cos(wo); oscS_[b] = std::sin(wo);
+    }
     // relay
     float rlyCur_ = -1.0f, rlyOld_ = -1.0f, rlyXf_ = 1.0f, xfInc_ = 0.001f;
     // flip

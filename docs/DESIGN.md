@@ -34,7 +34,9 @@ in --+---------------------------------------------- dry (never clocked) -------
   Filter and oscillator coefficients update every 16 host samples, and only when the clock moves more than 0.2 %.
 * **Buffers.** Looper: 65536 core samples (1 s at 64k, 32 s at 2k). HALF dip: 32768. Wet ring: 131072.
 * **Soup.** A 4-line feedback delay network (31.7, 41.3, 53.9 and 67.1 ms, Householder mixing) feeds a 12-band
-  analyser. TIME sets the decay, 0.4 s to 30 s. The band envelopes drive a resynthesis bank. MODIFY crossfades from
+  analyser. TIME sets the decay, 0.4 s to 30 s. The band envelopes drive a resynthesis bank of sine oscillators;
+  each oscillator plays the pitch its band hears (zero-crossing tracker, since 0.1.2; before that they sat on the fixed
+  band centres and every note came out as the same chord). MODIFY crossfades from
   the natural reverb to the resynthesis. Freeze stops new input and makes the network lossless.
 * **Relay.** Read heads at equal spacing, all at the same level. MODIFY sets 1 to 12 repeats; the last step is
   infinite (soft-clipped feedback). TIME sets the spacing, 256 to 65536 core samples. If the repeats do not fit the
@@ -103,7 +105,7 @@ DSP test on an x86 PC, 64k clock, percent of real time for one instance:
 
 | Mode | CPU |
 |---|---|
-| Soup | 1.13 % |
+| Soup | 1.41 % (0.1.2, pitch tracking; 0.1.0 measured 1.13 %) |
 | Relay, 12 repeats | 0.78 % |
 | Flip, 4 notes | 0.86 % |
 | Burst | 0.67 % |
