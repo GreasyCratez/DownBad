@@ -272,6 +272,7 @@ public:
         loopGain_ = 0.0f; wetInGain_ = 0.0f; wetOutGain_ = 1.0f; dryGain_ = 1.0f; effGain_ = 0.0f; postGain_ = 1.0f;
         prevWetOn_ = prevLoopOn_ = false; wetSilent_ = true;
         envIn_ = envWet_ = envLoop_ = 0.0f;
+        govIn_ = govRef_ = govOut_ = 0.0f; govGain_ = 1.0f;
         fcSmooth_ = fcTarget_;
         lastWetOutL_ = lastWetOutR_ = 0.0f;
         std::memset(modWL_, 0, sizeof modWL_); std::memset(modWR_, 0, sizeof modWR_);
@@ -315,15 +316,31 @@ public:
     {
         const float m = std::clamp(s_.mix / 127.0f, 0.0f, 1.0f);
         const bool anyOn = s_.wetOn || s_.loopOn;
-        const float dryT = s_.dryKill ? 0.0f : (anyOn ? std::min(1.0f, 2.0f * (1.0f - m)) : 1.0f);
+        // level-matched, 2026-12-14: dry and effect used to be BOTH at full level at noon, which sums ~3 dB louder than
+        // the input in the middle of the knob (wet_check: +2.9 dB at MIX 64 on every program). The two legs are now
+        // normalised to equal power, so the crossover stays where it was (dry full left of noon, effect full right of
+        // it) but the sum never exceeds the input: -3 dB each at noon.
+        const float dryRaw = s_.dryKill ? 0.0f : (anyOn ? std::min(1.0f, 2.0f * (1.0f - m)) : 1.0f);
+        const float effRaw = std::min(1.0f, 2.0f * m);
+        const float legNorm = anyOn ? 1.0f / std::max(1.0f, std::sqrt(dryRaw * dryRaw + effRaw * effRaw)) : 1.0f;
+        const float dryT = dryRaw * legNorm;
         // level-matched, 2026-12-06: with DRY GLUE the volume used to act only on the effect, so at MIX 0 (a stereo
         // saturator) the knob did nothing and the crushed output could not be trimmed. Now VOLUME follows the
         // GLUE stage there (volume 64 = unity, as before).
         const float volG = volumeGain(s_.volume);
-        const float effT = std::min(1.0f, 2.0f * m) * (s_.dryGlue ? 1.0f : volG);
+        const float effT = effRaw * legNorm * (s_.dryGlue ? 1.0f : volG);
         const float postT = s_.dryGlue ? volG : 1.0f;
         const float sm = 1.0f - std::exp(-1.0f / (0.010f * fs_));   // 10 ms gain smoothing (host rate)
         const float smClock = 1.0f - std::exp(-1.0f / (0.030f * fs_));
+        // Wet-level governor (2026-12-14): the effect may never be louder than what went in. Short-term power of the
+        // input and of the effect leg are tracked alike (400 ms); the effect is pulled down when its power exceeds the
+        // held input power (the hold decays over ~4 s, so reverb tails, a frozen wet channel and a playing loop keep
+        // their level, but cannot climb above what was played). Skipped for the BENT HOWL feedback (meant to scream).
+        const float aMs = 1.0f - std::exp(-1.0f / (0.400f * fs_));
+        const float refDecay = std::exp(-1.0f / (4.0f * fs_));
+        const float gAtk = 1.0f - std::exp(-1.0f / (0.030f * fs_)), gRel = 1.0f - std::exp(-1.0f / (0.400f * fs_));
+        const bool govHold = s_.freeze || state_ == kPlaying || s_.loopOn;
+        const bool govOff = s_.bend && s_.bHowl > 0.5f;
         for (int i = 0; i < n; ++i)
         {
             float xL = inL[i];
@@ -368,6 +385,9 @@ public:
             dryGain_ += sm * (dryT - dryGain_);
             effGain_ += sm * (effT - effGain_);
             postGain_ += sm * (postT - postGain_);
+            // input power (what the player sent) and the held reference
+            govIn_ += aMs * (0.5f * (dL * dL + dR * dR) - govIn_);
+            govRef_ = govHold ? std::max(govRef_, govIn_) : std::max(govIn_, govRef_ * refDecay);
             float oL, oR;
             if (s_.dryGlue)
             {   // DRY GLUE: the whole output goes through GLUE (MIX at 0 = a stereo saturator)
@@ -376,11 +396,13 @@ public:
                 glue(oL, oR);
                 if (s_.bend) bentOut(oL, oR);
                 oL *= postGain_; oR *= postGain_;
+                govern(oL, oR, govOut_, govGain_, govOff, aMs, gAtk, gRel);
             }
             else
             {
                 glue(eL, eR);
                 if (s_.bend) bentOut(eL, eR);
+                govern(eL, eR, govOut_, govGain_, govOff, aMs, gAtk, gRel);   // the effect leg only; the dry stays untouched
                 oL = dL * dryGain_ + eL * effGain_;
                 oR = dR * dryGain_ + eR * effGain_;
             }
@@ -388,6 +410,15 @@ public:
             outL[i] = oL;
             outR[i] = oR;
         }
+    }
+
+    // Pulls l/r down so that their short-term power does not exceed the held input power (see process()).
+    void govern(float& l, float& r, float& ms, float& g, bool off, float aMs, float gAtk, float gRel)
+    {
+        ms += aMs * (0.5f * (l * l + r * r) - ms);
+        const float want = off ? 1.0f : std::min(1.0f, std::sqrt(govRef_ / (ms + 1e-12f)));
+        g += (want < g ? gAtk : gRel) * (want - g);
+        l *= g; r *= g;
     }
 
     // Length the wet channel's TIME stands for, in core samples (Sync: the loop follows the wet channel).
@@ -1369,6 +1400,7 @@ private:
     float dcXL_ = 0, dcXR_ = 0, dcYL_ = 0, dcYR_ = 0;
     float smCore_ = 0.01f, envAtk_ = 0.1f, envRel_ = 0.001f, crossSm_ = 0.01f;
     float postGain_ = 1.0f, dryGain_ = 1.0f, effGain_ = 0.0f, loopGain_ = 0.0f, wetInGain_ = 0.0f, wetOutGain_ = 1.0f;
+    float govIn_ = 0.0f, govRef_ = 0.0f, govOut_ = 0.0f, govGain_ = 1.0f;   // wet-level governor state
     bool prevWetOn_ = false, prevLoopOn_ = false, wetSilent_ = true;
     int silentCount_ = 1 << 20;
     float lastWetOutL_ = 0, lastWetOutR_ = 0;

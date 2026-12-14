@@ -62,7 +62,7 @@ in --+---------------------------------------------- dry (never clocked) -------
   (300 Hz to 18 kHz). Above noon a high-pass opens (20 Hz to 3 kHz).
 * **Glue.** Low settings: asymmetric soft saturation. Above approximately 55 %: wave folding and bit reduction. Then
   makeup gain and a DC blocker. DRY GLUE puts the dry signal through it too.
-* **Mix, Balance, Blend.** Mix: dry and effect are both at full level at noon. Balance: wet only at 0, even at noon,
+* **Mix, Balance, Blend.** Mix: dry is full left of noon and the effect is full right of it; since 0.2.2 the two legs are normalised to equal power (each -3 dB at noon) and a wet-level governor keeps the effect at or below the held input power (not while BENT HOWL is up). Balance: wet only at 0, even at noon,
   loop only at 127. Blend: when the loop goes through the wet channel, its wet version replaces it. BLEND adds the
   dry loop back.
 * **Ramping.** The CONTROL dips select the knobs that move. BOUNCE: continuous motion. RAMP SPEED sets the period,
