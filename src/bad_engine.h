@@ -70,6 +70,16 @@ constexpr int kNumDivs = 8;                                     // clock divisio
 constexpr float kDivQ[kNumDivs] = { 0.125f, 0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 2.0f, 4.0f };
 constexpr const char* kDivName[kNumDivs] = { "1/32", "1/16", "1/8T", "1/8", "1/8D", "1/4", "1/2", "1/1" };
 
+// Soup STEP RATE (MIDI page, 0.2.0): how fast the synthetic Soup steps its spectrum (sample and hold).
+// 0 = Auto (the pedal: wet MODIFY 100..127 sets it, 90 ms .. 20 ms, smooth below 100). 1..127 = always stepped while
+// the synth is heard, slow to fast: free 250 ms .. 12 ms, or with MIDI Clock "Follow" a note value at the MPC tempo.
+constexpr int kNumStepSync = 8;
+constexpr float kStepSyncQ[kNumStepSync] = { 1.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 1.0f / 12.0f, 0.0625f };
+constexpr const char* kStepSyncName[kNumStepSync] = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
+inline bool stepAuto(float v) { return v < 0.5f; }
+inline float stepFreeSec(float v) { return 0.250f * std::pow(0.048f, std::clamp((v - 1.0f) / 126.0f, 0.0f, 1.0f)); }
+inline int stepSyncIdx(float v) { return std::clamp((int)((v - 1.0f) * (float)kNumStepSync / 127.0f), 0, kNumStepSync - 1); }
+
 // Radio: the five stations across looper MODIFY (MIDI manual CC19 positions)
 constexpr int kNumStations = 5;
 constexpr float kStationAt[kNumStations] = { 0.0f, 32.0f, 63.0f, 97.0f, 127.0f };
@@ -219,6 +229,7 @@ struct Settings
     double quarterSec = 0.0;                  // > 0: Relay TIME follows the host tempo (seconds per quarter note)
     float divWet = 1.0f, divLoop = 1.0f;      // quarter notes per beat (clock division)
     double tapSec = 0.0;                      // > 0: tap tempo sets the Relay time
+    float stepSec = 0.0f;                     // > 0: Soup STEP RATE, seconds per spectrum step (0 = Auto)
     // BENT page: all of these do nothing while bend is false (the stock pedal).
     bool bend = false;
     float bHop = 0, bWarble = 0, bHowl = 0, bBleed = 0, bFry = 0, bHiccup = 0;   // 0..127
@@ -583,6 +594,8 @@ public:
         const float mw = std::clamp(s_.modW / 127.0f, 0.0f, 1.0f);
         soupSynth_ = std::clamp((mw - 0.12f) / 0.75f, 0.0f, 1.0f);
         soupFrame_ = mw > 0.78f ? (int)(fc * (0.090f - 0.07f * (mw - 0.78f) / 0.22f)) : 0;   // stepped spectra
+        if (s_.stepSec > 0.0f) soupFrame_ = std::max(16, (int)(fc * std::clamp(s_.stepSec, 0.005f, 4.0f)));   // STEP RATE
+        if (frameCtr_ > soupFrame_) frameCtr_ = soupFrame_;    // a faster rate takes over at once
         static const float bandPan[kBands] = { -0.2f, 0.5f, -0.7f, 0.3f, -0.4f, 0.8f, -0.9f, 0.6f, -0.3f, 0.9f, -0.6f, 0.2f };
         const float bw = spreadWet() ? 1.0f : 0.35f;
         for (int b = 0; b < kBands; ++b)

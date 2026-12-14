@@ -37,7 +37,10 @@ in --+---------------------------------------------- dry (never clocked) -------
   analyser. TIME sets the decay, 0.4 s to 30 s. The band envelopes drive a resynthesis bank of sine oscillators;
   each oscillator plays the pitch its band hears (zero-crossing tracker, since 0.1.2; before that they sat on the fixed
   band centres and every note came out as the same chord). MODIFY crossfades from
-  the natural reverb to the resynthesis. Freeze stops new input and makes the network lossless.
+  the natural reverb to the resynthesis; from MODIFY 100 the band levels and pitches are sampled in frames (90 ms
+  down to 20 ms). STEP RATE (0.2.0, plugin only) overrides that frame: 250 ms .. 12 ms free, or a note value of the
+  host tempo with MIDI Clock Follow, and then steps at any MODIFY where the synth is heard. 0 = Auto (the pedal).
+  Freeze stops new input and makes the network lossless.
 * **Relay.** Read heads at equal spacing, all at the same level. MODIFY sets 1 to 12 repeats; the last step is
   infinite (soft-clipped feedback). TIME sets the spacing, 256 to 65536 core samples. If the repeats do not fit the
   buffer, the spacing halves until they fit. Spread: odd repeats left, even repeats right.
@@ -85,6 +88,7 @@ The original manual does not specify these items. They are choices made for this
 ## Differences from the original pedal
 
 * **MIDI Clock starts at Ignore.** The MPC always has a tempo.
+* **STEP RATE** (0.2.0) is not on the pedal: Soup's step speed apart from MODIFY. At Auto it behaves as the pedal.
 * **Freeze and Overdub are switches.** A touch screen has no footswitch hold. LATCH stays for the CC map and presets.
 * **MIX stays MIX while ramping.** RAMP SPEED is a separate knob.
 * **Expression.** The MPC has no expression input. EXPRESSION (CC100) replaces ramping when Exp Active is on.
@@ -93,7 +97,7 @@ The original manual does not specify these items. They are choices made for this
 
 ## Realtime safety
 
-* The plugin starts no threads, makes no host calls and does not write its own parameters.
+* The plugin starts no threads and does not write its own parameters. Its only host calls report the knobs after a preset pick.
 * The skin draws the LEDs from Wet On, Freeze, Loop On and Overdub.
 * TAP and SAVE act on each change of their parameter.
 * `prepare()` and `reset()` only set flags. The audio thread does the reset at the start of the next block.

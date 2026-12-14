@@ -40,7 +40,7 @@ The Q-Link banks of each page are in the README ("Pages and Q-Links").
 | Control | Range | Function |
 |---|---|---|
 | Time | 0-127 | Soup: decay, 0.4 s to 30 s. Relay: spacing of the repeats (or a note value with MIDI Clock Follow). Flip: lag between the note entries, 0 to 0.75 s ("Together" at 0). |
-| Modify (wet) | 0-127 | Soup: from natural reverb ("Natural") to resynthesis ("Synth"). Relay: number of repeats, 1 to 12, then "Infinite". Flip: the chord (one of 48). |
+| Modify (wet) | 0-127 | Soup: from natural reverb ("Natural") to resynthesis ("Synth"); from 100 the spectrum steps (sample and hold, faster clockwise; see Step Rate on the MIDI page). Relay: number of repeats, 1 to 12, then "Infinite". Flip: the chord (one of 48). |
 | Wet Mode | Soup / Relay / Flip | Selects the wet effect. |
 | Wet On | Off / On | The wet footswitch. Default: on. The LED shows on and freeze. |
 
@@ -118,13 +118,14 @@ Each dip switch is Off or On. The dips are saved with each preset.
 | Volume | 0-127 | The same Volume as on the HIDDEN panel. |
 | Clk Div Wet, Clk Div Loop | 1/32, 1/16, 1/8T, 1/8, 1/8D, 1/4, 1/2, 1/1 | The note value of one MPC beat for the wet channel and the loop. Default 1/4. |
 | Expression | 0-127 | Moves the CONTROL-dip knobs when Exp Active is on. |
-| MIDI Clock | Ignore / Follow | Follow: Relay time and loop length follow the MPC tempo. Default: Ignore. |
+| MIDI Clock | FOLLOW button | Lit: Relay time, loop length and Step Rate follow the MPC tempo. Default: off (Ignore). |
 | Ramping | Stop / Run | Stop holds the ramp at its position. |
 | Exp Active | Off / On | On: Expression replaces the ramp. |
 | Tap | button | Touch two or more times to set the Relay time (with Clk Div Wet). Move Time to leave tap tempo. |
 | Save Left, Save Right | buttons | Store the current sound in the left or right preset slot. |
 | EQ Target | Wet / Both / Loop | Where EQ applies. |
 | MIDI Ch | 1-16 | Kept for the CC map. The plugin sends no MIDI. Default 2. |
+| Step Rate | Auto, 250 ms to 12 ms (Follow: 1/4 to 1/64) | How fast Soup's synthetic half steps its spectrum (sample and hold). Auto (default): as the pedal, wet MODIFY 100-127 steps it (90 ms to 20 ms), smooth below 100. Any other value: stepped at this rate whenever the synth is heard (wet MODIFY 16 up). Q-Link bank 2. Plugin only (no pedal CC). Since 0.2.0. |
 
 ## 7. BENT page
 

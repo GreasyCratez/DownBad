@@ -68,7 +68,7 @@ static void testTables()
     CHECK(relayRepeats(0) == 1 && relayRepeats(127) == kRelayInf + 1, "relay repeat range");
     CHECK(maskOf(0) == 0 && maskOf(127) == kNumMasks - 1 && burstOf(127) == kNumBurstSizes - 1, "mask / burst zones");
     CHECK(std::fabs(volumeGain(64) - 1.0f) < 1e-6f && volumeGain(0) == 0.0f, "volume noon = unity");
-    CHECK(badp::kNumParams == 60, "60 parameters (%d)", (int)badp::kNumParams);
+    CHECK(badp::kNumParams == 61, "61 parameters (%d)", (int)badp::kNumParams);
 }
 
 static void testBypassAndDry()
@@ -282,6 +282,27 @@ static void testSoupFollowsPitch()
     }
 }
 
+// STEP RATE (0.2.0): 0 = Auto; otherwise Soup steps at the set rate even below wet MODIFY 100, where Auto glides.
+static void testSoupStepRate()
+{
+    CHECK(stepAuto(0.0f) && !stepAuto(1.0f), "step rate 0 = Auto");
+    CHECK(std::fabs(stepFreeSec(1.0f) - 0.250f) < 1e-4f && std::fabs(stepFreeSec(127.0f) - 0.012f) < 1e-3f, "step rate 250 .. 12 ms");
+    CHECK(stepFreeSec(30.0f) > stepFreeSec(90.0f), "step rate: clockwise is faster");
+    CHECK(stepSyncIdx(1.0f) == 0 && stepSyncIdx(127.0f) == kNumStepSync - 1, "step rate sync ends");
+    auto render = [](float stepSec, float modW)
+    {
+        Settings s = wetOnly(kSoup); s.modW = modW; s.time = 70; s.stepSec = stepSec;
+        auto r = std::make_unique<Run>(s);
+        r->feed((int)(FS * 1.2f), [&](int t) { return t < (int)(FS * 0.3f) ? noiseAt(t) : 0.0f; }, s);
+        return r;
+    };
+    auto a = render(0.0f, 60), b = render(0.15f, 60), c = render(0.012f, 127);
+    CHECK(a->finite() && b->finite() && c->finite() && b->peak() < 4.0f && c->peak() < 4.0f, "step rate output finite and bounded");
+    CHECK(b->rms((int)(FS * 0.4f), (int)(FS * 1.0f)) > 1e-4f, "step rate output not silent");
+    double diff = 0; for (size_t i = 0; i < a->L.size(); ++i) diff += std::fabs(a->L[i] - b->L[i]);
+    CHECK(diff / (double)a->L.size() > 1e-4, "step rate steps below MODIFY 100 (differs from Auto)");
+}
+
 int main()
 {
     testTables();
@@ -291,6 +312,7 @@ int main()
     testFlipOctave();
     testSoupDecay();
     testSoupFollowsPitch();
+    testSoupStepRate();
     testLooper();
     testBendDownIdentical();
     testCross();

@@ -34,6 +34,8 @@ enum P
     kMidiClock, kRamping, kDivWet, kDivLoop, kTap, kExpression, kExpActive, kMidiCh, kSaveL, kSaveR, kEqTarget,
     // --- BENT page: circuit bends, plugin only, all inert while Bend is down ----------------------------------------
     kBHop, kBWarble, kBHowl, kBBleed, kBFry, kBHiccup, kBHopMode, kBend,
+    // --- appended 0.2.0 ---------------------------------------------------------------------------------------------
+    kStepRate,                                 // Soup STEP RATE (MIDI page): 0 = Auto (wet MODIFY sets it)
     kNumParams
 };
 
@@ -50,6 +52,7 @@ constexpr int kCC[kNumParams] = {
     71, 72, 73, 74, 75, 76, 77, 78,
     51, 52, 53, 54, 93, 100, -1, -1, -1, -1, 85,
     -1, -1, -1, -1, -1, -1, -1, -1,
+    -1,
 };
 
 // Three-way toggles: the CC value sent for each position, and how a received value is read (MIDI manual:

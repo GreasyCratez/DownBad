@@ -50,7 +50,8 @@ PARAMS = ["Volume",
           "Miso", "Spread", "Dry Kill", "Trails", "Latch", "Half", "Smooth", "Dry Glue",
           "MIDI Clock", "Ramping", "Clk Div Wet", "Clk Div Loop", "Tap", "Expression", "Exp Active", "MIDI Ch",
           "Save Left", "Save Right", "EQ Target",
-          "Hop", "Warble", "Howl", "Bleed", "Fry", "Hiccup", "Hop Mode", "Bend"]
+          "Hop", "Warble", "Howl", "Bleed", "Fry", "Hiccup", "Hop Mode", "Bend",
+          "Step Rate"]                                       # appended 0.2.0 (MIDI page)
 P = {n: i for i, n in enumerate(PARAMS)}
 DIVS = ["1/32", "1/16", "1/8T", "1/8", "1/8D", "1/4", "1/2", "1/1"]
 CHOICES = {"Wet Mode": ["Soup", "Relay", "Flip"], "Routing": ["In", "In+Loop", "Loop"], "Preset": ["Left", "Live", "Right"],
@@ -719,6 +720,9 @@ MIDI_ROW_Y = 150                          # knob centres
 MIDI_X = [116, 290, 464, 638]
 MIDI_KNOB = 84
 MIDI_CH = (676, 520)                      # small MIDI channel knob (touch only)
+# 0.2.0: Soup STEP RATE (Q-Link row 2) sits where the IGNORE / FOLLOW pair was; MIDI CLOCK is now one FOLLOW button
+STEP = (88, 350)                          # small knob centre
+COL_R = 204                               # right half of the left block: MIDI CLOCK and EXPRESSION buttons
 CC_ROWS = [("14", "TIME"), ("15", "MIX"), ("16", "LENGTH"), ("17", "MODIFY wet"), ("18", "CLOCK"), ("19", "MODIFY loop"),
            ("20", "RAMP SPEED"), ("21", "WET MODE 0/2/3+"), ("22", "ROUTING 0/2/3+"), ("23", "LOOP MODE 0/2/3+"),
            ("24", "CROSS"), ("25", "BALANCE"), ("26", "FADE"), ("27", "EQ"), ("28", "GLUE"), ("29", "BLEND"),
@@ -745,16 +749,17 @@ def draw_midi_tab():
     draw_ring(d, MIDI_X[2] + 46, MIDI_ROW_Y + 54, 13, rgba(PRINT), 2)
     d.rounded_rectangle([24, 92, 736, 264], radius=22, outline=rgba(PRINT_SOFT, 200), width=2)
     cap = font(FONT_SEMI, 16)
-    for (x, y, t) in ((150, 300, "MIDI CLOCK (MPC TEMPO)"), (150, 380, "RAMPING"), (150, 460, "EXPRESSION SOURCE"),
+    for (x, y, t) in ((STEP[0], 298, "STEP RATE"), (COL_R, 300, "MIDI CLOCK"), (COL_R, 380, "EXPRESSION"), (150, 460, "RAMPING"),
                       (420, 300, "TAP TEMPO"), (420, 452, "SAVE PRESET SLOT"), (676, 300, "EQ TARGET"),
                       (676, 466, "MIDI CH")):
         tracked(d, (x, y), t, cap, rgba(PRINT), track=2)
     tiny = font(FONT_MED, 13)
-    notes = ["Follow: Relay TIME and the loop length lock to the MPC tempo, using CLK DIV as the beat.",
+    notes = ["Step Rate: how fast Soup steps (Auto = wet MODIFY sets it; with Follow, a note value).",
+             "Follow: Relay TIME and the loop length lock to the MPC tempo, using CLK DIV as the beat.",
              "Stop freezes the ramp where it is.  Exp On: EXPRESSION moves the CONTROL-dip knobs.",
              "Save stores what you hear in the preset toggle's L or R slot (the toggle recalls it)."]
     for i, t in enumerate(notes):
-        d.text((26, 556 + i * 19), t, font=tiny, fill=rgba(PRINT))
+        d.text((26, 537 + i * 19), t, font=tiny, fill=rgba(PRINT))
     # CC chart
     tracked(d, (1019, 30), "PEDAL  CC MAP", font(FONT_SEMI, 20), rgba(HID_TEXT), track=3)
     tracked(d, (1019, 50), "MIDI CH 2 BY DEFAULT  -  VALUE = PLUGIN VALUE", font(FONT_MED, 12), rgba(HID_LINE, 220), track=1.5)
@@ -849,10 +854,12 @@ def midi_widgets():
     wg = []
     for x, p in zip(MIDI_X, ("Volume", "Clk Div Wet", "Clk Div Loop", "Expression")):
         wg.append(dict(kind="knob", param=p, cx=x, cy=MIDI_ROW_Y, size=MIDI_KNOB, strip="knob_mid.png", pill=PILL_DY + 14, vcol=PRINT))
-    for p, y, labels in (("MIDI Clock", 322, ("IGNORE", "FOLLOW")), ("Ramping", 402, ("STOP", "RUN"))):
-        for k, t in enumerate(labels):
-            wg.append(dict(kind="pill", param=p, idx=k, n=2, x=40 + k * 112, y=y, w=104, h=40, img="pill_%s_%d" % (p.split()[0].lower(), k), text=t))
-    wg.append(dict(kind="pill", param="Exp Active", idx=1, n=1, x=96, y=482, w=104, h=40, img="pill_exp", text="EXP ON"))
+    wg.append(dict(kind="knob", param="Step Rate", cx=STEP[0], cy=STEP[1], size=SMALL, strip="knob_small.png", pill=14, vcol=PRINT,
+                   cellw=100))
+    wg.append(dict(kind="pill", param="MIDI Clock", idx=1, n=1, x=COL_R - 52, y=322, w=104, h=40, img="pill_follow", text="FOLLOW"))
+    wg.append(dict(kind="pill", param="Exp Active", idx=1, n=1, x=COL_R - 52, y=402, w=104, h=40, img="pill_exp", text="EXP ON"))
+    for k, t in enumerate(("STOP", "RUN")):
+        wg.append(dict(kind="pill", param="Ramping", idx=k, n=2, x=40 + k * 112, y=482, w=104, h=40, img="pill_ramping_%d" % k, text=t))
     wg.append(dict(kind="button", param="Tap", cx=420, cy=376, size=110, on="btn_tap_on.png", off="btn_tap_off.png"))
     wg.append(dict(kind="pill", param="Save Left", idx=1, n=1, x=318, y=474, w=96, h=44, img="pill_savel", text="SAVE L"))
     wg.append(dict(kind="pill", param="Save Right", idx=1, n=1, x=424, y=474, w=96, h=44, img="pill_saver", text="SAVE R"))
@@ -968,7 +975,7 @@ def build_tui(widgets_by_tab, bgs, cell_defs):
     specs = [("PEDAL", 0, "bg_pedal.png", widgets_by_tab["face"], [face_qrect(FACE_X, c) for c in range(3)]),
              ("HIDDEN", 1, "bg_hidden.png", widgets_by_tab["face"], [face_qrect(HID_X, c) for c in range(3)]),
              ("DIPS", 2, "bg_dips.png", widgets_by_tab["dips"], [dip_qrect(g) for g in range(4)]),
-             ("MIDI", 3, "bg_midi.png", widgets_by_tab["midi"], [midi_qrect()])]
+             ("MIDI", 3, "bg_midi.png", widgets_by_tab["midi"], [midi_qrect(), step_qrect()])]
     for name, fk, bg, widgets, rects in specs:
         tabs.append(obj(("version", 1), ("tabName", name), ("fnKeyIndex", fk), ("fnKeySubIndex", 0),
                         ("componentDefinition", component_definition([], children_for(widgets), "ff0e060a", bg_image=bg)),
@@ -1018,6 +1025,12 @@ def midi_qrect():
     return "%d %d %d %d" % (MIDI_X[0] - 84, MIDI_ROW_Y - 52, MIDI_X[3] - MIDI_X[0] + 168, 160)
 
 
+def step_qrect():
+    """Q-Link row 2 of the MIDI page: the STEP RATE knob, its caption and value."""
+    top = STEP[1] - SMALL // 2                       # knob cell: knob + value pill (cellw 100); 8 px on every side
+    return "%d %d %d %d" % (STEP[0] - 50 - 8, top - 8, 100 + 16, SMALL + 14 + VAL_H + 16)
+
+
 def build_qlinks():
     def qmap_cols(cols):
         m = {}
@@ -1043,7 +1056,7 @@ def build_qlinks():
                obj(("Tab", 2), ("SubTab", 1), ("Bank Direction", "Column"), ("Q-Links", qmap_cols(hidden))),
                obj(("Tab", 3), ("SubTab", 1), ("Bank Direction", "RowTopDown"), ("Q-Links", qmap_rows(dips))),
                obj(("Tab", 4), ("SubTab", 1), ("Bank Direction", "RowTopDown"),
-                   ("Q-Links", qmap_rows([["Volume", "Clk Div Wet", "Clk Div Loop", "Expression"]]))),
+                   ("Q-Links", qmap_rows([["Volume", "Clk Div Wet", "Clk Div Loop", "Expression"], ["Step Rate"]]))),
                obj(("Tab", 5), ("SubTab", 1), ("Bank Direction", "RowTopDown"),
                    ("Q-Links", qmap_rows(bent_board.qlink_rows(bent_spec.SPEC))))]
     prog = qmap_rows([["Time", "Modify Wet", "Mix", "Clock"], ["Length", "Modify Loop", "Glue", "Volume"],
@@ -1065,7 +1078,8 @@ DEMO = {"Volume": 64, "Time": 80, "Modify Wet": 50, "Wet Mode": 0, "Wet On": 1, 
 KNOB_RANGE = {"MIDI Ch": (1, 16), "Clk Div Wet": (0, 7), "Clk Div Loop": (0, 7)}
 DEMO_TEXT = {"Volume": "+0.0 dB", "Time": "8.9 s", "Modify Wet": "Soup 50", "Mix": "64", "Clock": "16k", "Length": "x0.40",
              "Modify Loop": "Ambient", "Cross": "24 %", "EQ": "Dark 12", "Balance": "Even", "Glue": "28 %", "Fade": "No Fade",
-             "Blend": "None", "Ramp Speed": "1.4 s", "Clk Div Wet": "1/4", "Clk Div Loop": "1/4", "Expression": "0", "MIDI Ch": "2"}
+             "Blend": "None", "Ramp Speed": "1.4 s", "Clk Div Wet": "1/4", "Clk Div Loop": "1/4", "Expression": "0", "MIDI Ch": "2",
+             "Step Rate": "Auto"}
 
 
 def norm_of(p):

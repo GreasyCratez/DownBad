@@ -8,7 +8,8 @@
 // toggle, and formats values the way the pedal's manual names them.
 //
 // Built on MoodRing 0.1.3's crash-hardened design:
-//   * DownBad never calls the host and never writes its own parameters; it starts no threads.
+//   * DownBad never writes its own parameters and starts no threads. It calls the host only after a preset pick, to
+//     report the knobs (gc_preset_report.h).
 //   * The LEDs are drawn by the skin straight from Wet On / Freeze / Loop On / Overdub.
 //   * TAP and SAVE L/R act on any change of their parameter (each touch flips it), so nothing has to reset them.
 //   * The preset toggle works like the pedal's: recalling a slot changes the sound, not the knobs. Each stored value
@@ -20,6 +21,7 @@
 // pedal's CC values; docs/CC-MAP.md shows how to drive the real pedal from an MPC MIDI track with the same numbers.
 
 #include "mpc_plugin.h"
+#include "gc_preset_report.h"   // the MPC's knobs follow a preset pick
 #include "bad_engine.h"
 #include "bad_params.h"
 
@@ -108,6 +110,8 @@ public:
         knob("b_hiccup", "Hiccup", 0);
         tri("b_hopmode", "Hop Mode", { "5ths", "Oct", "Chaos" }, 0);
         addParam(boolParam("b_bend", "Bend", false));
+        // appended 0.2.0 (MIDI page): Soup step speed, 0 = Auto (the pedal's behaviour, so old projects sound the same)
+        knob("steprate", "Step Rate", 0);
         if (numParams() != kNumParams) mpc::log("DownBad: parameter count mismatch");
 
         addPrograms();
@@ -197,6 +201,10 @@ public:
         }
         if (tapSec_ > 0.0 && std::fabs(eff(kTime) - tapTime_) > 2.0f) tapSec_ = 0.0;   // moving TIME leaves tap tempo
         s.tapSec = tapSec_;
+        // --- Soup STEP RATE: 0 = Auto; else free (250 ms .. 12 ms) or, with MIDI Clock Follow, a note value ---
+        const float sr = eff(kStepRate);
+        if (!bad::stepAuto(sr))
+            s.stepSec = s.quarterSec > 0.0 ? (float)(s.quarterSec * bad::kStepSyncQ[bad::stepSyncIdx(sr)]) : bad::stepFreeSec(sr);
         sampleCount_ += n;
 
         engine_.set(s);
@@ -238,6 +246,10 @@ public:
                 std::snprintf(buf, sizeof buf, ms < 1000.0f ? "%.0f ms" : "%.2f s", ms < 1000.0f ? (double)ms : (double)ms * 0.001);
                 out = buf; return true;
             }
+            case kStepRate:
+                if (bad::stepAuto(v)) { out = "Auto"; return true; }
+                if (getInt(kMidiClock) == 1) { out = bad::kStepSyncName[bad::stepSyncIdx(v)]; return true; }
+                std::snprintf(buf, sizeof buf, "%.0f ms", (double)bad::stepFreeSec(v) * 1000.0); out = buf; return true;
             case kModW:
             {
                 const int m = getInt(kWetMode);
@@ -382,7 +394,7 @@ private:
         i.name = "DownBad";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('D', 'n', 'B', 'd');   // == "uid" in plugin.json
-        i.version = 1000;
+        i.version = 2010;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
@@ -517,4 +529,4 @@ private:
     std::atomic<int> stage_{ kStageIdle };
 };
 
-MPC_PLUGIN_ENTRY(DownBad)
+GC_PLUGIN_ENTRY(DownBad)

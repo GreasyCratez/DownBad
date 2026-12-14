@@ -91,11 +91,12 @@ Spread Solo is a touch control only.
 | 3 | Miso, Spread, Dry Kill, Trails |
 | 4 | Latch, Half, Smooth, Dry Glue |
 
-**MIDI** (sync, expression, output, and the CC chart). One row bank.
+**MIDI** (sync, expression, output, Soup step rate, and the CC chart). Row banks.
 
 | Bank | Controls, left to right |
 |---|---|
 | 1 | Volume, Clk Div Wet, Clk Div Loop, Expression |
+| 2 | Step Rate |
 
 MIDI Clock, Ramping, Exp Active, EQ Target, MIDI Ch, Tap, Save L and Save R are touch controls only.
 
@@ -131,6 +132,7 @@ From [tested.json](tested.json):
 |---|---|---|---|
 | 0.1.0 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 | 0.1.2 | MPC Key 61 | 3.10.1.12 | 2026-12-07 |
+| 0.2.0 | MPC Key 61 | 3.10.1.12 | 2026-12-10 |
 
 It was not tested on a 64-bit MPC or on an MPC Sample.
 
@@ -155,6 +157,12 @@ License, [tools/fonts/](tools/fonts/)). Built with the Akai MPC Plugin SDK.
 
 ## Changes
 
+* **0.2.1** (2026-12-12): picking a preset in the MPC's PRESET menu now moves the knobs on the screen to the preset's values. Before, the sound changed but the knobs kept showing the old settings. Sound and parameters unchanged.
+* **0.2.0** (2026-12-07): Soup STEP RATE (new parameter 60, MIDI page, Q-Link bank 2). Sets how fast Soup's
+  synthetic half steps its spectrum (the sample-and-hold swirl). Auto (the default) keeps the pedal's behaviour, so
+  saved projects sound the same: wet MODIFY 100-127 steps it, 90 ms to 20 ms. Any other value steps Soup at that rate
+  whenever its synth is heard (from wet MODIFY 16 up): 250 ms to 12 ms, or a note value (1/4 to 1/64) with MIDI
+  Clock Follow. MIDI Clock is now one FOLLOW button to make room.
 * **0.1.2** (2026-12-06): Soup fix. The resynthesis half of Soup played 12 fixed pitches, so from about MODIFY 15 up every key sounded the same chord. Each band's oscillator now follows the pitch it hears, so Soup plays the notes you play. Level unchanged (within 0.3 dB); Soup costs about 0.5 % more CPU.
 * **0.1.1** (2026-12-06): Level-matched: switching it on no longer jumps in volume against the dry signal (mix law: dry and wet both unity at noon MIX, so default Volume is now 46 instead of 64; with DRY GLUE the Volume knob now also trims the glued output, so Stereo Crusher can be levelled; Volume 64 is unchanged there). Programs Synth Broth, Grumpy Pad, Relay Pile-Up, Bent: Bad Wiring and Stereo Crusher carry their own Volume. Bent: Feedback Fever is a howl program and exempt.
 * **0.1.0** First release.

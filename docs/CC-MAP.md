@@ -39,7 +39,7 @@ is 2. The map is in `src/bad_params.h` (`kCC`). The MIDI page of the skin shows 
 | Freeze | 105 | off 0, on 1+ |
 | Overdub | 106 | off 0, on 1+ |
 | Preset | PC | PC 1 = right slot, PC 2 = left slot |
-| BENT page, Exp Active, Save L/R, MIDI Ch | - | plugin only |
+| BENT page, Exp Active, Save L/R, MIDI Ch, Step Rate | - | plugin only |
 
 ## Control the pedal from the MPC
 
