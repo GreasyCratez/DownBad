@@ -133,6 +133,8 @@ From [tested.json](tested.json):
 | 0.1.0 | MPC Key 61 | 3.10.1.12 | 2026-12-05 |
 | 0.1.2 | MPC Key 61 | 3.10.1.12 | 2026-12-07 |
 | 0.2.0 | MPC Key 61 | 3.10.1.12 | 2026-12-10 |
+| 0.2.1 | MPC Key 61 | 3.10.1.12 | 2026-12-14 |
+| 0.2.2 | MPC Key 61 | 3.10.1.12 | 2026-12-14 |
 
 It was not tested on a 64-bit MPC or on an MPC Sample.
 
