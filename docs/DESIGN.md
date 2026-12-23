@@ -95,6 +95,14 @@ The original manual does not specify these items. They are choices made for this
 * **Wet On starts on.** The effect is audible when you insert it, also on the MPC Sample.
 * **Not modelled:** the analog dry path, true bypass, the footswitch gestures of the hidden menu, factory reset.
 
+## 3D face (0.3.0)
+
+`tools/face3d.py` holds the artwork and the hardware of the PEDAL / HIDDEN page in flat page positions. `tools/stomp3d/`
+(see its README) renders it in Blender into `tools/chassis/`, and `make_skin.py` reads those pictures, so a normal build
+needs no Blender. Both tabs share `bg_pedal.png`. After a change of art or layout: `bake.py`, `check.py`, `build_all.py`.
+The hidden panel's knobs are 72 px and sit up to 15 px lower than before, so EVEN and FLAT stand clear above them. Small
+print on the sun is maroon because white on orange was too faint.
+
 ## Realtime safety
 
 * The plugin starts no threads and does not write its own parameters. Its only host calls report the knobs after a preset pick.

@@ -394,7 +394,7 @@ private:
         i.name = "DownBad";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('D', 'n', 'B', 'd');   // == "uid" in plugin.json
-        i.version = 2010;
+        i.version = 3000;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
